@@ -199,11 +199,21 @@ def _run_all(args: argparse.Namespace, settings: Settings) -> int:
         ("export-bq", _export_bq, argparse.Namespace(force=False)),
         ("publish-data", _publish_data, args),
     ]
+    bq_code = 0  # a BigQuery failure must not hold back the open-data release: fail at the end
     for name, handler, step_args in steps:
         logger.info("run-all: %s", name)
-        if code := handler(step_args, settings):
+        try:
+            code = handler(step_args, settings)
+        except Exception:
+            if name != "export-bq":
+                raise
+            logger.warning("export-bq crashed; publishing anyway", exc_info=True)
+            code = 1
+        if code and name == "export-bq":
+            bq_code = code
+        elif code:
             return code
-    return 0
+    return bq_code
 
 
 def build_parser() -> argparse.ArgumentParser:

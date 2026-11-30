@@ -49,10 +49,11 @@ jobs:
         run: rm -f "$RUNNER_TEMP/gcp-key.json"
       # Mirror today's open-data release to Kaggle. The dataset was created by hand once;
       # this only adds versions. Skipped until the KAGGLE_DATASET variable is set.
+      # !cancelled(): run-all publishes before it fails on a BigQuery error, so mirror anyway
       - uses: astral-sh/setup-uv@v6
-        if: vars.KAGGLE_DATASET != ''
+        if: ${{ !cancelled() && vars.KAGGLE_DATASET != '' }}
       - name: Push today's release to Kaggle
-        if: vars.KAGGLE_DATASET != ''
+        if: ${{ !cancelled() && vars.KAGGLE_DATASET != '' }}
         run: |
           tag="data-$(date -u +%F)"
           if ! gh release view "$tag" > /dev/null 2>&1; then

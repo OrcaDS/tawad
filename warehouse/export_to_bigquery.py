@@ -105,6 +105,7 @@ def write_last_refresh(client, dataset_id: str, exports: list[Export], now: date
         ],
         write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE,
     )
+    client.delete_table(meta_id, not_found_ok=True)  # fresh creation time, see export_to_bigquery
     client.load_table_from_json(rows, meta_id, job_config=config).result()
     table = client.get_table(meta_id)
     table.expires = now + EXPIRES_AFTER
@@ -134,6 +135,9 @@ def export_to_bigquery(
             write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE,
             clustering_fields=CLUSTER_BY.get(exp.table),
         )
+        # The sandbox refuses (403 "Billing has not been enabled") an expiry past 60 days
+        # after a table's creation, and a WRITE_TRUNCATE load keeps the old creation time
+        client.delete_table(table_id, not_found_ok=True)
         with exp.path.open("rb") as f:
             client.load_table_from_file(f, table_id, job_config=config).result()
         table = client.get_table(table_id)
