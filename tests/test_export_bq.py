@@ -64,6 +64,7 @@ class FakeClient:
         self.rows_after_load = rows_after_load
         self.dataset = SimpleNamespace(labels={"bytes_loaded_total": "1000"})
         self.loaded = []
+        self.deleted = []
         self.meta_rows = None
 
     def get_dataset(self, dataset_id):
@@ -88,6 +89,10 @@ class FakeClient:
         self.meta_rows = rows
         self.tables[table_id] = _table("", 0, 60, len(rows))
         return SimpleNamespace(result=lambda: None)
+
+    def delete_table(self, table_id, not_found_ok=False):
+        self.deleted.append(table_id)
+        self.tables.pop(table_id, None)
 
     def update_table(self, table, fields):
         pass
@@ -126,6 +131,8 @@ def test_force_reloads_everything(tmp_path):
     client = FakeClient({"ds.a": _table(sha="new")}, rows_after_load=2)
     bq.export_to_bigquery(client, "ds", _exports(tmp_path), force=True, now=NOW)
     assert client.loaded == ["ds.a", "ds.b"]
+    # dropped first, so the sandbox accepts a new expiry (it counts from creation)
+    assert client.deleted == ["ds.a", "ds.b", "ds.meta_last_refresh"]
 
 
 def test_row_count_mismatch_fails(tmp_path):

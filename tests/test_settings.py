@@ -72,6 +72,22 @@ def test_run_all_carries_on_when_da_is_down(monkeypatch: pytest.MonkeyPatch) -> 
     assert "_transform" in ran
 
 
+def test_run_all_publishes_when_bigquery_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pipeline import cli
+
+    def bq_down(*_):
+        raise RuntimeError("403 Billing has not been enabled")
+
+    published = []
+    for name in ["_lake_pull", "_ingest_da", "_extract_da", "_ingest_psa_if_due", "_lake_push"]:
+        monkeypatch.setattr(cli, name, lambda *_: 0)
+    monkeypatch.setattr(cli, "_transform", lambda *_: 0)
+    monkeypatch.setattr(cli, "_export_bq", bq_down)
+    monkeypatch.setattr(cli, "_publish_data", lambda *_: published.append(1) or 0)
+    assert main(["run-all"]) == 1  # still fails, so the run shows red
+    assert published == [1]
+
+
 def test_da_skip_is_annotated_on_github(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     import urllib.error
 
